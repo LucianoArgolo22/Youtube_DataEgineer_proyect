@@ -16,35 +16,47 @@ Sub-preguntas:
 ## Fuentes
 | Fuente | Endpoint | Historia | Notas |
 |---|---|---|---|
-| Google Trends | data/manual/trends_youtube.csv, trends_web.csv | mensual, 2004/2008 a hoy | Export manual. Escala relativa 0-100, NO comparable entre archivos. "Forward deployed engineer" cargado como Tema (≠ Término). Dic-2026 incompleto. |
+| Google Trends | CSV en Volume de Databricks (bronze) | mensual, 2004/2008 a hoy | Ver D05. Export manual. Escala relativa 0-100, NO comparable entre archivos. "Forward deployed engineer" cargado como Tema (≠ Término). Dic-2026 incompleto. |
 | HN Who is hiring | `https://hn.algolia.com/api/v1/search_by_date?tags=story,author_whoishiring&hitsPerPage=100&page=N` → filtrar título "Who is hiring?" ; ofertas: `https://hn.algolia.com/api/v1/items/{id}` (children de primer nivel = 1 oferta) | mensual desde 2011 | Sin auth. Excluir "Who wants to be hired" y "Freelancer". Sesgo: EE.UU./tech. |
 | Get on Board | `https://www.getonbrd.com/api/v0/categories/{cat}/jobs?per_page=100&page=N` ; cats: data-science-analytics, machine-learning-ai, programming | SIN historia: solo ofertas activas | Sin auth. Trae min/max_salary, published_at (unix), applications_count, seniority, remote. La categoría de la plataforma es ruidosa (ej. un PHP dev en ML & AI) → clasificar con reglas propias sobre título/descripción. |
 
 Descartadas: Stack Overflow y Wikipedia (fuera de foco), Indeed Hiring Lab (no cubre LatAm),
 LinkedIn/Computrabajo/Bumeran (sin API pública; scrapear viola ToS), Adzuna (requiere key; fuera de v1).
 
-## Stack (decisión cerrada)
-- Python 3.11+, `requests`, `duckdb`, `pandas`, `matplotlib`.
-- Almacenamiento local: archivos + DuckDB. Sin cloud: que cualquiera lo pueda clonar y correr.
-- Orquestación: al final, GitHub Actions con cron (diario para Get on Board, mensual para el resto).
+## Decisiones de arquitectura
+Formato: decisión — qué se descartó — por qué. Máximo 40.
+
+**D01 — Ingesta: todo desde API.**
+Descarté: CSV exportados a mano.
+Por qué: un pipeline que depende de que alguien baje un archivo no es un pipeline.
+
+**D02 — Plataforma: Databricks (Free Edition) para todo** — ingesta desde las APIs, almacenamiento, transformación y orquestación.
+Descarté: Python local + DuckDB.
+Por qué: es lo que pide el mercado y todo queda en un solo lugar.
+Riesgo abierto: Free Edition restringe la salida a internet a "un conjunto limitado de dominios confiables" (docs oficiales). Se valida con un test de conectividad antes de construir bronze.
+
+**D03 — Medallion construido capa a capa.**
+Descarté: construir todo de una.
+Por qué: se valida cada capa antes de pasar a la siguiente; no se construye sobre algo roto.
+
+**D04 — Gold se decide después de silver.**
+Pregunta que la define: ¿silver ya responde la pregunta de negocio o hace falta una tabla de métricas aparte? Si no hace falta, no se crea.
+
+**D05 — Excepción: Google Trends entra como CSV subido a un Volume de Databricks (bronze).**
+Descarté: pytrends (no oficial, Google bloquea IPs de nube) y la API oficial (alfa, acceso por solicitud).
+Por qué: no hay API abierta. Es la única carga manual y se documenta como tal.
 
 ## Arquitectura (medallion)
 fuente → bronze (JSON crudo tal cual llega, particionado por fuente/fecha)
-       → silver (tablas limpias y tipadas en DuckDB)
-       → gold (métricas listas para graficar)
+       → silver (tablas limpias y tipadas en Databricks)
+       → gold (solo si hace falta, ver D04)
        → consumo (gráficos PNG + README)
 
-```
-src/ingest/{hn,getonboard,trends}.py
-src/transform/silver.py
-src/transform/gold.py
-src/viz/charts.py
-data/bronze/  data/manual/  warehouse.duckdb
-```
+Layout de código y almacenamiento en Databricks: a definir capa a capa.
 
 ## Reglas de carga (lo que separa un junior de alguien contratable)
 - Incremental: HN guarda los IDs de hilos ya procesados; solo baja los nuevos.
-- Historia construida: Get on Board no guarda historia → foto diaria en bronze (`data/bronze/getonboard/snapshot_date=YYYY-MM-DD/`). Desde la foto se infiere cuándo aparece y desaparece cada oferta.
+- Historia construida: Get on Board no guarda historia → foto diaria en bronze (`snapshot_date=YYYY-MM-DD`). Desde la foto se infiere cuándo aparece y desaparece cada oferta.
 - Idempotente: correr dos veces no duplica (clave: thread_id+comment_id en HN; job_id+snapshot_date en Get on Board).
 - Bronze inmutable: nunca se edita, se reprocesa silver/gold desde bronze.
 - Calidad: marcar meses incompletos, contar nulos/comentarios borrados, loggear requests fallidos con reintento.
@@ -58,13 +70,14 @@ data/bronze/  data/manual/  warehouse.duckdb
 
 ## Orden de construcción (= orden del video)
 1. Pregunta de negocio y diagrama (antes de codear).
-2. Pipeline mínimo de punta a punta con UNA fuente (HN): bronze → silver → gold → 1 gráfico.
-3. Sumar Get on Board (foto diaria).
-4. Carga incremental e idempotencia (demostrar corriéndolo dos veces).
-5. Trends + la trampa del sesgo de supervivencia.
-6. README con diagrama, decisiones, trade-offs y conclusiones; cron en GitHub Actions.
+2. Test de conectividad: ¿el cómputo de Databricks llega a las APIs? Si no, se redefine D02.
+3. Pipeline mínimo de punta a punta con UNA fuente (HN): bronze → silver → gold → 1 gráfico.
+4. Sumar Get on Board (foto diaria).
+5. Carga incremental e idempotencia (demostrar corriéndolo dos veces).
+6. Trends + la trampa del sesgo de supervivencia.
+7. README con diagrama, decisiones, trade-offs y conclusiones; job programado en Databricks.
 
 ## No hacer
 - No scrapear LinkedIn ni bolsas sin API (viola sus ToS).
-- No agregar herramientas sin una razón (sin Airflow, Spark ni cloud en v1).
+- No agregar herramientas sin una razón (sin herramientas fuera de Databricks en v1).
 - No sacar conclusiones causales: "coincide con" ≠ "causado por".
