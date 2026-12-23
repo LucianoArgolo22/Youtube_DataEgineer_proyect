@@ -11,14 +11,14 @@ El video enseña el PENSAMIENTO de ingeniero de datos: cada decisión se justifi
 Sub-preguntas:
 1. ¿Qué busca la gente? (Google Trends)
 2. ¿Qué piden las empresas en EE.UU.? (Hacker News "Who is hiring")
-3. ¿Qué piden y cuánto pagan las empresas en Latinoamérica? (JSearch)
+3. ¿Qué piden las empresas en Brasil, el mercado tech más grande de LatAm? (JSearch)
 
 ## Fuentes
 | Fuente | Endpoint | Historia | Notas |
 |---|---|---|---|
 | Google Trends | CSV en Volume de Databricks (bronze) | mensual, 2004/2008 a hoy | Ver D05. Export manual. Escala relativa 0-100, NO comparable entre archivos. "Forward deployed engineer" cargado como Tema (≠ Término). Dic-2026 incompleto. |
 | HN Who is hiring | `https://hn.algolia.com/api/v1/search_by_date?tags=story,author_whoishiring&hitsPerPage=100&page=N` → filtrar título "Who is hiring?" ; ofertas: `https://hn.algolia.com/api/v1/items/{id}` (children de primer nivel = 1 oferta) | mensual desde 2011 | Sin auth. Excluir "Who wants to be hired" y "Freelancer". Sesgo: EE.UU./tech. |
-| JSearch (RapidAPI) | `GET https://jsearch.p.rapidapi.com/search-v2?query={q}&country={cc}&num_pages=1&cursor={c}` ; headers `x-rapidapi-key`, `x-rapidapi-host: jsearch.p.rapidapi.com` (OJO: `/search` da 404) | SIN historia: solo activas | Ver D06/D07. Respuesta: data.jobs (35 campos: job_id, job_title, employer_name, job_publisher, job_posted_at_datetime_utc, job_min/max_salary, job_salary_period, job_is_remote, job_country, job_description...) + data.cursor. Salarios en moneda local; hay encoding roto en títulos → limpiar en silver. |
+| JSearch (RapidAPI) | `GET https://jsearch.p.rapidapi.com/search-v2?query={q}&country={cc}&num_pages=1&cursor={c}` ; headers `x-rapidapi-key`, `x-rapidapi-host: jsearch.p.rapidapi.com` (OJO: `/search` da 404) | SIN historia: solo activas | Ver D06/D07/D08/D09. País inicial: Brasil (ver D08). Respuesta: data.jobs (35 campos: job_id, job_title, employer_name, job_publisher, job_posted_at_datetime_utc, job_min/max_salary, job_salary_period, job_is_remote, job_country, job_description...) + data.cursor. Salarios en moneda local; hay encoding roto en títulos → limpiar en silver. |
 
 Descartadas: Stack Overflow y Wikipedia (fuera de foco), Indeed Hiring Lab (no cubre LatAm),
 LinkedIn/Computrabajo/Bumeran (sin API pública; scrapear viola ToS), Adzuna (requiere key; fuera de v1),
@@ -51,11 +51,27 @@ Por qué: no hay API abierta. Es la única carga manual y se documenta como tal.
 Descarté: Get on Board (solo su propio portal) y usar el MCP de RapidAPI dentro del pipeline.
 Por qué: JSearch junta LinkedIn, Bumeran, JobLeads y otros portales con filtro por país. El MCP sirve para explorar la API desde Cursor; el pipeline llama directo al REST.
 Límites: plan gratis = 200 requests/mes, 10 ofertas por request; sin historia (solo ofertas activas). Las ofertas de LinkedIn llegan por un intermediario: no scrapeamos.
-Consecuencia: foto SEMANAL — 5 países (ar, mx, co, cl, br) × 2 búsquedas ("data engineer", "AI engineer") × 2 páginas ≈ 86 requests/mes.
+Consecuencia: foto semanal; alcance y presupuesto en D08–D09.
 
 **D07 — Secretos: la API key de RapidAPI vive en un secret scope de Databricks.**
 Descarté: key en el código, en el repo o en el notebook.
 Por qué: el repo es público y el proyecto se graba en video.
+
+**D08 — País inicial: Brasil.** Se expande a México, Colombia y Argentina si hace falta.
+Descarté: arrancar con varios países.
+Por qué: validar con uno antes de multiplicar (mismo criterio que D03); más requests por búsqueda = muestra más sólida.
+Cómo se expande: países y roles viven en `config/fuentes.json`; sumar un país no toca código.
+
+**D09 — Presupuesto JSearch: foto semanal, 4 páginas por rol, date_posted=week, 5 roles en Brasil ≈ 86 requests/mes de 200.**
+Roles: data_engineer, data_analyst, data_scientist, ai_engineer, forward_deployed_engineer.
+Descarté: foto diaria y varios países (no entran en el plan gratis).
+Por qué: mide el flujo de ofertas nuevas y arma la historia sola. JSearch no devuelve el total de ofertas: el VOLUMEN lo miden HN y Trends; JSearch mide CÓMO son las ofertas.
+
+**D10 — Criterio de comparación v1: skills pedidas por rol y su solapamiento.**
+Métrica 1: % de ofertas de cada rol que menciona cada skill (diccionario con sinónimos en portugués, límites de palabra).
+Métrica 2: % de ofertas de AI Engineer que piden la base de un DE (SQL + Python + alguna nube).
+Descarté para v1 (backlog): salario en USD (requiere tipo de cambio), % junior, remoto/inglés, quién contrata, duración de la oferta.
+Idioma de búsqueda: inglés (`data engineer`). Test en Brasil, `date_posted=week`, `num_pages=1`: A `engenheiro de dados` → status 200, 0 ofertas; B `data engineer` → status 200, 1 oferta, título relevante (`Engenheiro de Dados Sênior`). Solapamiento de `job_id`: 0. El inglés cubrió el único resultado relevante; el portugués no trajo nada esa semana. Queda inglés en v1 (muestra chica: 1 vs 0).
 
 ## Arquitectura (medallion)
 fuente → bronze (JSON crudo tal cual llega, particionado por fuente/fecha)
@@ -77,8 +93,8 @@ Layout de código y almacenamiento en Databricks: a definir capa a capa.
 
 ## Métricas gold
 - HN: % de ofertas por mes que mencionan "data engineer" | "AI"/"LLM"/"machine learning" | ambos. Regex con límites de palabra (falsos positivos).
-- JSearch: ofertas activas por rol y país, salario mediano por país en moneda local con su período, % remotas, portal de origen.
-- JSearch histórico parcial: ofertas por mes según job_posted_at_datetime_utc — CON SESGO DE SUPERVIVENCIA (solo se ven las que siguen activas). Mostrarlo como trampa, no como tendencia.
+- JSearch (Brasil, ver D08/D10): % de ofertas de cada rol que menciona cada skill (diccionario con sinónimos en portugués, límites de palabra); % de ofertas de AI Engineer que piden la base de un DE (SQL + Python + alguna nube). Backlog: salario en USD, % junior, remoto/inglés, quién contrata, duración de la oferta.
+- JSearch histórico parcial: ofertas por mes según job_posted_at_datetime_utc — CON SESGO DE SUPERVIVENCIA (solo se ven las que siguen activas). Mostrarlo como trampa, no como tendencia. El volumen de mercado lo miden HN y Trends (D09); JSearch mide cómo son las ofertas (D10).
 - Trends: series tal cual + ratio ai engineer / data engineer.
 
 ## Orden de construcción (= orden del video)
