@@ -6,7 +6,7 @@
 
 # COMMAND ----------
 
-roles = ['data', 'data analyst', 'data engineer', 'ai', 'fde', 'data scientist']
+roles = ['data', 'data analyst', 'data engineer', 'ai', 'forward deployed', 'fde engineer', 'data scientist']
 paises = ['ar']
 
 # COMMAND ----------
