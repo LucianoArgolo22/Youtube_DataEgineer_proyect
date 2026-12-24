@@ -90,7 +90,7 @@ df.createOrReplaceTempView("jobs_temp")
 
 # MAGIC %sql
 # MAGIC
-# MAGIC MERGE INTO jobs.bronze.jobs_bronze as target
+# MAGIC MERGE INTO jobs.bronze.jsearch_jobs as target
 # MAGIC USING jobs_temp as source
 # MAGIC ON target.job_apply_link = source.job_apply_link
 # MAGIC
