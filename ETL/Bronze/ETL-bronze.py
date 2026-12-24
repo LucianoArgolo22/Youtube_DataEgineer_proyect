@@ -1,4 +1,8 @@
 # Databricks notebook source
+# /// script
+# [tool.databricks.environment]
+# environment_version = "6"
+# ///
 # TBD (To be determined)
 
 # roles = ['data analyst', 'data engineer', 'ai', 'fde', 'data scientist']
@@ -12,6 +16,7 @@ MAX_PAGES = 100
 PAGE_SLEEP_S = 0.5
 MAX_RETRIES = 3
 
+
 # COMMAND ----------
 
 # MAGIC %sql
@@ -24,7 +29,7 @@ import time
 import requests
 from itertools import product
 
-api_key = dbutils.secrets.get("jsearch2", "api_key")
+api_key = dbutils.secrets.get("jsearch3", "rapidapi_key")
 
 ENDPOINT = "https://jsearch.p.rapidapi.com/search-v2"
 HOST = "jsearch.p.rapidapi.com"
