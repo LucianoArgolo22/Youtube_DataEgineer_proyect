@@ -1,4 +1,8 @@
 # Databricks notebook source
+# /// script
+# [tool.databricks.environment]
+# environment_version = "6"
+# ///
 # MAGIC %sql
 # MAGIC CREATE TABLE IF NOT EXISTS jobs.gold.dim_role (
 # MAGIC   id_dim         BIGINT  NOT NULL COMMENT 'xxhash64(search_role, rol_detectado, es_ambiguo)',

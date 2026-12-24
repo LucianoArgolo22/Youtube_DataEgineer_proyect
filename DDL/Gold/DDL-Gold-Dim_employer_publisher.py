@@ -1,4 +1,8 @@
 # Databricks notebook source
+# /// script
+# [tool.databricks.environment]
+# environment_version = "6"
+# ///
 # MAGIC %sql
 # MAGIC CREATE TABLE IF NOT EXISTS jobs.gold.dim_employer_publisher (
 # MAGIC   id_employer    BIGINT NOT NULL COMMENT 'xxhash64(employer_name, job_publisher)',

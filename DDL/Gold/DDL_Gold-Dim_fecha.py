@@ -1,4 +1,8 @@
 # Databricks notebook source
+# /// script
+# [tool.databricks.environment]
+# environment_version = "6"
+# ///
 # MAGIC %sql
 # MAGIC CREATE TABLE IF NOT EXISTS jobs.gold.dim_fecha (
 # MAGIC   id_fecha          INT     NOT NULL COMMENT 'yyyyMMdd',

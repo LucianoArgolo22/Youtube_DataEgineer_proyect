@@ -1,4 +1,8 @@
 # Databricks notebook source
+# /// script
+# [tool.databricks.environment]
+# environment_version = "6"
+# ///
 # MAGIC %sql
 # MAGIC CREATE TABLE IF NOT EXISTS jobs.gold.fact_job_post (
 # MAGIC   id_job_post     BIGINT  NOT NULL COMMENT 'xxhash64(job_id, rol_detectado)',
@@ -15,5 +19,4 @@
 # MAGIC   job_apply_link  STRING -- degenerate_dimension
 # MAGIC )
 # MAGIC USING DELTA
-# MAGIC CLUSTER BY (id_fecha, id_dim)
 # MAGIC COMMENT 'Gold: un registro por aviso x rol detectado';

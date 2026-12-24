@@ -1,4 +1,8 @@
 # Databricks notebook source
+# /// script
+# [tool.databricks.environment]
+# environment_version = "6"
+# ///
 # MAGIC %sql
 # MAGIC -- Dedup bronze: clave coalesce(job_apply_link, job_id); search_roles = collect_set
 # MAGIC CREATE OR REPLACE TEMP VIEW bronze_dedup AS
@@ -47,7 +51,7 @@
 # MAGIC   search_roles,
 # MAGIC   dedup_key
 # MAGIC FROM ranked
-# MAGIC QUALIFY rn = 1;
+# MAGIC WHERE rn = 1;
 
 # COMMAND ----------
 
@@ -308,7 +312,7 @@
 # COMMAND ----------
 
 # MAGIC %sql
-# MAGIC MERGE INTO jobs.silver.jsearch_jobs_roles AS target
+# MAGIC MERGE INTO jobs.silver.jobs_silver AS target
 # MAGIC USING source_data AS source
 # MAGIC ON source.job_id = target.job_id
 # MAGIC AND source.rol_detectado = target.rol_detectado
@@ -352,5 +356,5 @@
 
 # MAGIC %sql
 # MAGIC select rol_detectado, count(*)
-# MAGIC from jobs.silver.jsearch_jobs_roles
+# MAGIC from jobs.silver.jobs_silver
 # MAGIC group by 1

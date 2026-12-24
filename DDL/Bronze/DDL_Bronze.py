@@ -1,4 +1,8 @@
 # Databricks notebook source
+# /// script
+# [tool.databricks.environment]
+# environment_version = "6"
+# ///
 # MAGIC %sql
 # MAGIC CREATE TABLE IF NOT EXISTS jobs.bronze.jsearch_jobs (
 # MAGIC   job_id              STRING  COMMENT 'ID único del aviso en JSearch',
