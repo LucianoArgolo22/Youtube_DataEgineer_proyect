@@ -11,3 +11,8 @@
 
 # MAGIC %sql
 # MAGIC create schema jobs.silver
+
+# COMMAND ----------
+
+# MAGIC %sql
+# MAGIC create schema jobs.gold
