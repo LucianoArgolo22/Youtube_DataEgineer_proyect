@@ -96,7 +96,7 @@ filas = [
     for j in jobs
 ]
 
-df = spark.createDataFrame(filas, schema=schema)
+df = spark.createDataFrame(filas, schema=schema).dropDuplicates(["job_apply_link", "search_role", "search_country"])
 df.createOrReplaceTempView("jobs_temp")
 
 # COMMAND ----------
@@ -105,7 +105,9 @@ df.createOrReplaceTempView("jobs_temp")
 # MAGIC
 # MAGIC MERGE INTO jobs.bronze.jsearch_jobs as target
 # MAGIC USING jobs_temp as source
-# MAGIC ON target.job_apply_link = source.job_apply_link
+# MAGIC ON  target.job_apply_link = source.job_apply_link
+# MAGIC AND target.search_role    = source.search_role
+# MAGIC AND target.search_country = source.search_country
 # MAGIC
 # MAGIC WHEN NOT MATCHED THEN
 # MAGIC     insert *
