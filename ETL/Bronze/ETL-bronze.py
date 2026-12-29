@@ -3,15 +3,8 @@
 # [tool.databricks.environment]
 # environment_version = "6"
 # ///
-# TBD (To be determined)
-
-# roles = ['data analyst', 'data engineer', 'ai', 'fde', 'data scientist']
-# paises = ['ar', 'br', 'mx', 'us', 'co', 'ca']
-
-# COMMAND ----------
-
 roles = ['data', 'data analyst', 'data engineer', 'ai', 'forward deployed', 'data scientist']
-paises = ['ar', 'br']
+paises = ['ar', 'br', 'cl', 'pe', 'uy', 'co', 'ec', 'py', 'us', 'mx', 'ca']
 
 # COMMAND ----------
 
